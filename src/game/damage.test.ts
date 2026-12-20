@@ -290,3 +290,36 @@ test('flying car engine debris triggers secondary blast on hard bounce and knock
   assert.equal(blasts, 1, 'secondaryBlast debris should fire once on hard impact');
   assert.ok(Math.hypot(crate.vx, crate.vz) > 1.0, 'flying car debris must knock nearby dynamic props');
 });
+
+import { splitRearAxleGeometry } from './assets';
+
+test('police sedan rear axle split preserves multi-material wheel groups for both RL and RR', () => {
+  const geo = new THREE.BufferGeometry();
+  // 2 triangles on left (-X) with mat 0 & mat 1, 2 triangles on right (+X) with mat 0 & mat 1
+  const positions = new Float32Array([
+    // Group 0 (tire black): vert 0..5 -> 1 left tri, 1 right tri
+    -0.75, 0.2, 1.1,  -0.70, 0.5, 1.1,  -0.65, 0.2, 1.2,
+     0.65, 0.2, 1.1,   0.70, 0.5, 1.1,   0.75, 0.2, 1.2,
+    // Group 1 (rim grey): vert 6..11 -> 1 left tri, 1 right tri
+    -0.72, 0.3, 1.1,  -0.68, 0.4, 1.1,  -0.66, 0.3, 1.2,
+     0.66, 0.3, 1.1,   0.68, 0.4, 1.1,   0.72, 0.3, 1.2,
+  ]);
+  geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  geo.addGroup(0, 6, 0);
+  geo.addGroup(6, 6, 1);
+
+  const [leftGeo, rightGeo] = splitRearAxleGeometry(geo);
+  assert.equal(leftGeo.attributes.position.count, 6);
+  assert.equal(rightGeo.attributes.position.count, 6);
+  assert.equal(leftGeo.groups.length, 2, 'left rear wheel must preserve both material groups');
+  assert.equal(rightGeo.groups.length, 2, 'right rear wheel must preserve both material groups');
+  assert.deepEqual(leftGeo.groups, [
+    { start: 0, count: 3, materialIndex: 0 },
+    { start: 3, count: 3, materialIndex: 1 },
+  ]);
+  assert.deepEqual(rightGeo.groups, [
+    { start: 0, count: 3, materialIndex: 0 },
+    { start: 3, count: 3, materialIndex: 1 },
+  ]);
+});
+

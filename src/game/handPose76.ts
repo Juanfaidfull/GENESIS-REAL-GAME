@@ -344,24 +344,31 @@ export function computeHandFingerAngles(q: HandPoseQuery): HandFingerAngles {
   const triggerSqueeze = clamp01(recoil + (q.isAttacking ? Math.max(0, 1 - q.attackProgress * 3.0) * 0.85 : 0));
 
   if (isTriggerHand) {
-    // Trigger finger reaches smoothly along lower frame into trigger guard without piercing left side
-    const triggerPoise: [number, number, number] = [0.04, 0.24, 0.18];
-    const triggerPull: [number, number, number] = [0.22, 0.52, 0.38];
+    // Trigger finger reaches smoothly along lower frame into trigger guard without piercing slide/frame
+    const isTunedTwoHand = q.weaponId === 'pistol' || q.weaponId === 'rifle';
+    const triggerPoise: [number, number, number] = isTunedTwoHand ? [0.06, 0.28, 0.30] : [0.04, 0.24, 0.18];
+    const triggerPull: [number, number, number] = isTunedTwoHand ? [0.24, 0.48, 0.44] : [0.22, 0.52, 0.38];
     const gripTightness =
-      q.weaponId === 'shotgun' || q.weaponId === 'rifle'
-        ? 0.86
-        : q.weaponId === 'revolver'
-          ? 0.90
-          : 0.88;
+      q.weaponId === 'pistol'
+        ? 0.88
+        : q.weaponId === 'rifle'
+          ? 0.88
+          : q.weaponId === 'shotgun'
+            ? 0.88
+            : q.weaponId === 'revolver'
+              ? 0.90
+              : 0.88;
     const gunRecess = q.isReloading ? 0.04 : 0;
 
     return {
       index: lerpTriplet(triggerPoise, triggerPull, triggerSqueeze),
       middle: cylinderWrapFromCurl(gripTightness - gunRecess),
-      ring: cylinderWrapFromCurl(clamp01(gripTightness + 0.03 - gunRecess)),
-      pinky: cylinderWrapFromCurl(clamp01(gripTightness + 0.05 - gunRecess)),
-      // Thumb rides cleanly along right safety/tang without crossing through frame
-      thumb: [lerp(0.20, 0.26, triggerSqueeze), 0.22, 0.14],
+      ring: cylinderWrapFromCurl(clamp01(gripTightness - 0.02 - gunRecess)),
+      pinky: cylinderWrapFromCurl(clamp01(gripTightness - 0.04 - gunRecess)),
+      // Thumb rides cleanly along left side safety/tang without crossing through frame
+      thumb: isTunedTwoHand
+        ? [lerp(0.02, 0.06, triggerSqueeze), 0.06, 0.05]
+        : [lerp(0.20, 0.26, triggerSqueeze), 0.22, 0.14],
       splay: -0.015,
       grip: lerp(0.84, 0.94, triggerSqueeze),
     };
@@ -383,16 +390,16 @@ export function computeHandFingerAngles(q: HandPoseQuery): HandFingerAngles {
   }
 
   if (q.weaponId === 'pistol') {
-    // Thumbs-forward Weaver cup tightly wrapping right knuckles
-    const b = 0.86;
+    // Thumbs-forward Weaver cup wrapping smoothly outside right knuckles & below trigger guard
+    const b = 0.72;
     return {
       index: cylinderWrapFromCurl(b - 0.04),
-      middle: cylinderWrapFromCurl(b + 0.02),
-      ring: cylinderWrapFromCurl(b + 0.06),
-      pinky: cylinderWrapFromCurl(b + 0.10),
-      thumb: [0.36, 0.24, 0.18],
-      splay: -0.03,
-      grip: b,
+      middle: cylinderWrapFromCurl(b),
+      ring: cylinderWrapFromCurl(b + 0.02),
+      pinky: cylinderWrapFromCurl(b + 0.04),
+      thumb: [-0.04, 0.04, 0.04],
+      splay: -0.02,
+      grip: 0.84,
     };
   }
 
@@ -414,14 +421,14 @@ export function computeHandFingerAngles(q: HandPoseQuery): HandFingerAngles {
   }
 
   // SMG / AK Rifle handguard / vertical C-clamp support wrap
-  const hgBase = q.weaponId === 'smg' ? 0.82 : 0.80;
+  const hgBase = q.weaponId === 'smg' ? 0.82 : 0.60;
   return {
     index: cylinderWrapFromCurl(hgBase - 0.04),
-    middle: cylinderWrapFromCurl(hgBase + 0.02),
-    ring: cylinderWrapFromCurl(hgBase + 0.06),
-    pinky: cylinderWrapFromCurl(hgBase + 0.09),
-    thumb: [0.42, 0.30, 0.22],
+    middle: cylinderWrapFromCurl(hgBase),
+    ring: cylinderWrapFromCurl(hgBase + 0.03),
+    pinky: cylinderWrapFromCurl(hgBase + 0.05),
+    thumb: q.weaponId === 'rifle' ? [-0.04, 0.06, 0.06] : [0.42, 0.30, 0.22],
     splay: -0.01,
-    grip: hgBase,
+    grip: q.weaponId === 'rifle' ? 0.78 : hgBase,
   };
 }

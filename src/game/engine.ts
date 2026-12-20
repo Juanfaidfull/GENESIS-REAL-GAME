@@ -1662,9 +1662,14 @@ export class SandboxEngine {
     const cx = p.x;
     const cy = p.y + PLAYER_EYE_HEIGHT;
     const cz = p.z;
+    const clampGrip = (pt: { x: number; y: number; z: number }) => ({
+      x: pt.x,
+      y: Math.max(-0.24, Math.min(0.22, pt.y)),
+      z: Math.max(-0.54, Math.min(-0.34, pt.z)),
+    });
     return {
-      left: this.worldToCamLocal(gx - rx * 0.22, gy, gz - rz * 0.22, cx, cy, cz, p.yaw, p.pitch),
-      right: this.worldToCamLocal(gx + rx * 0.22, gy, gz + rz * 0.22, cx, cy, cz, p.yaw, p.pitch),
+      left: clampGrip(this.worldToCamLocal(gx - rx * 0.22, gy, gz - rz * 0.22, cx, cy, cz, p.yaw, p.pitch)),
+      right: clampGrip(this.worldToCamLocal(gx + rx * 0.22, gy, gz + rz * 0.22, cx, cy, cz, p.yaw, p.pitch)),
     };
   }
 
@@ -2751,6 +2756,15 @@ export class SandboxEngine {
           Math.min(1, Math.hypot(this.player.vx, this.player.vz) / 6)
         : 0;
 
+    const climbT = this.player.isClimbing
+      ? Math.min(1, this.player.climbTimer / Math.max(0.01, this.player.climbDuration))
+      : 0;
+    const climbPitch = this.player.isClimbing ? -0.22 * Math.sin(climbT * Math.PI) : 0;
+    const climbRoll =
+      this.player.isClimbing && this.weaponId !== 'fists'
+        ? -0.045 * Math.sin(climbT * Math.PI)
+        : 0;
+
     this.camera.position.set(
       this.player.x + shakeX,
       this.player.y + PLAYER_EYE_HEIGHT + headBobY + shakeY,
@@ -2758,9 +2772,9 @@ export class SandboxEngine {
     );
     this.camera.rotation.order = 'YXZ';
     this.camera.rotation.set(
-      this.player.pitch + this.recoilKick * (this.lastIsAiming ? 0.055 : 0.1),
+      this.player.pitch + climbPitch + this.recoilKick * (this.lastIsAiming ? 0.055 : 0.1),
       this.player.yaw,
-      0
+      climbRoll
     );
   }
 

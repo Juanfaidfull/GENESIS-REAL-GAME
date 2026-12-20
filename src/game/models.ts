@@ -994,18 +994,18 @@ export function createFirstPersonRig(): FirstPersonRig {
 
   const firearmMeshes: Partial<Record<FirearmId, THREE.Group>> = {};
   const firearmSightY: Record<FirearmId, number> = {
-    pistol: 0.097,
+    pistol: 0.094,
     revolver: 0.09,
     smg: 0.129,
     shotgun: 0.075,
-    rifle: 0.112,
+    rifle: 0.106,
   };
   const firearmMuzzles: Record<FirearmId, THREE.Vector3> = {
-    pistol: new THREE.Vector3(0, 0.073, -0.191),
+    pistol: new THREE.Vector3(0, 0.07, -0.179),
     revolver: new THREE.Vector3(0, 0.071, -0.241),
     smg: new THREE.Vector3(0, 0.084, -0.3),
     shotgun: new THREE.Vector3(0, 0.043, -0.533),
-    rifle: new THREE.Vector3(0, 0.071, -0.423),
+    rifle: new THREE.Vector3(0, 0.065, -0.476),
   };
 
   const reloadProps = buildReloadProps();
@@ -1328,9 +1328,9 @@ export function createFirstPersonRig(): FirstPersonRig {
       } else {
         lockLeftToGun = true;
         if (weapon === 'pistol') {
-          forendLocal = { x: -0.016, y: -0.028, z: -0.008 };
-          forendHandEuler = { rx: 0.06, ry: -0.82, rz: 1.42 };
-          forendCurl = 0.94;
+          forendLocal = { x: -0.026, y: -0.038, z: -0.038 };
+          forendHandEuler = { rx: 0.14, ry: -0.84, rz: 1.50 };
+          forendCurl = 0.86;
         } else if (weapon === 'smg') {
           forendLocal = { x: -0.006, y: -0.016, z: -0.128 };
           forendHandEuler = { rx: 0.12, ry: -0.66, rz: 1.98 };
@@ -1344,9 +1344,9 @@ export function createFirstPersonRig(): FirstPersonRig {
           forendHandEuler = { rx: 0.14, ry: -0.58, rz: 2.08 };
           forendCurl = 0.92;
         } else {
-          forendLocal = { x: -0.006, y: -0.008, z: -0.212 };
-          forendHandEuler = { rx: 0.12, ry: -0.62, rz: 2.04 };
-          forendCurl = 0.9;
+          forendLocal = { x: -0.018, y: -0.020, z: -0.244 };
+          forendHandEuler = { rx: 0.08, ry: -0.66, rz: 2.08 };
+          forendCurl = 0.82;
         }
 
         if (canAimNow) {
@@ -1365,9 +1365,9 @@ export function createFirstPersonRig(): FirstPersonRig {
             wrz: 0,
           };
           if (weapon === 'pistol') {
-            forendLocal = { x: -0.014, y: -0.04, z: -0.012 };
+            forendLocal = { x: -0.026, y: -0.040, z: -0.040 };
           } else {
-            forendLocal.y -= 0.02;
+            forendLocal.y -= 0.012;
           }
         } else if (weapon === 'pistol') {
           tR = { px: 0.16, py: -0.2, pz: 0.02, rx: 0.03, ry: 0.06, rz: 0.02, curl: 0.96, wrx: 0.03, wry: 0, wrz: 0 };
@@ -1547,43 +1547,46 @@ export function createFirstPersonRig(): FirstPersonRig {
         const c = Math.max(0, Math.min(1, v));
         return c * c * (3 - 2 * c);
       };
-      const reachK = sm(t / 0.28);
-      const pushK = sm((t - 0.78) / 0.22);
       const lerp3 = (a: { x: number; y: number; z: number }, b: { x: number; y: number; z: number }, k: number) => ({
         x: a.x + (b.x - a.x) * k,
         y: a.y + (b.y - a.y) * k,
         z: a.z + (b.z - a.z) * k,
       });
 
-      // Left hand: reaches up palm-down and hooks fingers downward over ledge to pull body up
-      const restL = { x: -0.22, y: -0.28, z: -0.26 };
+      // Left hand: reaches forward palm-down and hooks fingers downward over ledge to pull body up
+      const restL = { x: -0.20, y: -0.26, z: -0.28 };
       const grabL = hasWeapon
-        ? { x: climbGrip.left.x + 0.14, y: climbGrip.left.y, z: climbGrip.left.z }
+        ? { x: climbGrip.left.x + 0.10, y: climbGrip.left.y, z: climbGrip.left.z }
         : climbGrip.left;
-      const wristL = t < 0.28 ? lerp3(restL, grabL, reachK) : t < 0.78 ? grabL : lerp3(grabL, restL, pushK);
+      const wristL = t < 0.25 ? lerp3(restL, grabL, sm(t / 0.25)) : t < 0.80 ? grabL : lerp3(grabL, restL, sm((t - 0.80) / 0.20));
       const ikL = armIK(-1, wristL);
-      const curlL = t < 0.28 ? 0.45 + reachK * 0.45 : t < 0.78 ? 0.92 : 0.92 - pushK * 0.45;
-      const wrxClimb = t < 0.28 ? -0.35 - reachK * 0.42 : t < 0.78 ? -0.77 : -0.77 + pushK * 0.38;
+      const curlL = t < 0.25 ? 0.42 + sm(t / 0.25) * 0.44 : t < 0.80 ? 0.86 : 0.86 - sm((t - 0.80) / 0.20) * 0.42;
+      const wrxClimb =
+        t < 0.25
+          ? -0.30 - sm(t / 0.25) * 0.28
+          : t < 0.80
+            ? -0.58 - sm((t - 0.25) / 0.55) * 0.30
+            : -0.88 + sm((t - 0.80) / 0.20) * 0.45;
       tL = {
         px: ikL.px, py: ikL.py, pz: ikL.pz, rx: ikL.rx, ry: ikL.ry, rz: 0,
-        curl: curlL, wrx: wrxClimb, wry: 0.08, wrz: 0.06,
+        curl: curlL, wrx: wrxClimb, wry: 0.06, wrz: 0.06,
       };
 
       if (!hasWeapon) {
         // Bare fists: both hands hook palm-down onto the wall edge!
-        const restR = { x: 0.22, y: -0.28, z: -0.26 };
-        const wristR = t < 0.28 ? lerp3(restR, climbGrip.right, reachK) : t < 0.78 ? climbGrip.right : lerp3(climbGrip.right, restR, pushK);
+        const restR = { x: 0.20, y: -0.26, z: -0.28 };
+        const wristR = t < 0.25 ? lerp3(restR, climbGrip.right, sm(t / 0.25)) : t < 0.80 ? climbGrip.right : lerp3(climbGrip.right, restR, sm((t - 0.80) / 0.20));
         const ikR = armIK(1, wristR);
         tR = {
           px: ikR.px, py: ikR.py, pz: ikR.pz, rx: ikR.rx, ry: ikR.ry, rz: 0,
-          curl: curlL, wrx: wrxClimb, wry: -0.08, wrz: -0.06,
+          curl: curlL, wrx: wrxClimb, wry: -0.06, wrz: -0.06,
         };
       } else {
         // Armed climb: right hand keeps holding the equipped weapon tucked cleanly at side-ready while left hand climbs!
         const heave = Math.sin(t * Math.PI);
         if (weapon === 'bat' || weapon === 'crowbar') {
           tR = {
-            px: 0.27,
+            px: 0.25,
             py: -0.24 + heave * 0.035,
             pz: 0.03,
             rx: -0.06 + heave * 0.14,
@@ -1596,7 +1599,7 @@ export function createFirstPersonRig(): FirstPersonRig {
           };
         } else {
           tR = {
-            px: 0.21,
+            px: 0.20,
             py: -0.22 + heave * 0.035,
             pz: 0.035,
             rx: -0.26 + heave * 0.16,

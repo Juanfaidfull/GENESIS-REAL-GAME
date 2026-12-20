@@ -4,6 +4,7 @@ import { MTLLoader } from 'three/addons/loaders/MTLLoader.js';
 import { OBJLoader } from 'three/addons/loaders/OBJLoader.js';
 import { CarKind, FirearmId } from './types';
 import type { DeformMesh, PS2CarModel } from './models';
+import { buildUpgradedPistol, buildUpgradedRifle } from './weaponMeshes';
 
 export interface WeaponAssetTemplate {
   id: FirearmId;
@@ -153,6 +154,25 @@ function tuneWeaponMaterial(mat: THREE.Material): THREE.MeshStandardMaterial {
 }
 
 async function loadWeaponTemplate(cfg: WeaponLoadConfig): Promise<WeaponAssetTemplate> {
+  if (cfg.id === 'pistol') {
+    const built = buildUpgradedPistol();
+    return {
+      id: 'pistol',
+      group: built.group,
+      muzzleLocal: built.muzzleLocal,
+      sightLocalY: built.sightLocalY,
+    };
+  }
+  if (cfg.id === 'rifle') {
+    const built = buildUpgradedRifle();
+    return {
+      id: 'rifle',
+      group: built.group,
+      muzzleLocal: built.muzzleLocal,
+      sightLocalY: built.sightLocalY,
+    };
+  }
+
   const mtlLoader = new MTLLoader();
   mtlLoader.setPath('/assets/weapons/');
   const materials = await mtlLoader.loadAsync(`${cfg.fileBase}.mtl`);
@@ -484,45 +504,89 @@ async function loadFbxCarTemplate(
   };
 }
 
-function splitRearAxleGeometry(geo: THREE.BufferGeometry): [THREE.BufferGeometry, THREE.BufferGeometry] {
+export function splitRearAxleGeometry(geo: THREE.BufferGeometry): [THREE.BufferGeometry, THREE.BufferGeometry] {
   const nonIdx = geo.index ? geo.toNonIndexed() : geo.clone();
   const pos = nonIdx.attributes.position as THREE.BufferAttribute;
   const norm = nonIdx.attributes.normal as THREE.BufferAttribute | undefined;
   const uv = nonIdx.attributes.uv as THREE.BufferAttribute | undefined;
 
-  const leftPos: number[] = [];
-  const rightPos: number[] = [];
-  const leftNorm: number[] = [];
-  const rightNorm: number[] = [];
-  const leftUv: number[] = [];
-  const rightUv: number[] = [];
+  const srcGroups =
+    nonIdx.groups.length > 0
+      ? nonIdx.groups
+      : [{ start: 0, count: pos.count, materialIndex: 0 }];
+
+  const resolveMatIdx = (vertIdx: number): number => {
+    for (const grp of srcGroups) {
+      if (vertIdx >= grp.start && vertIdx < grp.start + grp.count) {
+        return grp.materialIndex ?? 0;
+      }
+    }
+    return 0;
+  };
+
+  interface Bucket {
+    pos: number[];
+    norm: number[];
+    uv: number[];
+  }
+  const makeBucketMap = () => new Map<number, Bucket>();
+  const leftBuckets = makeBucketMap();
+  const rightBuckets = makeBucketMap();
+
+  const getBucket = (map: Map<number, Bucket>, matIdx: number): Bucket => {
+    let b = map.get(matIdx);
+    if (!b) {
+      b = { pos: [], norm: [], uv: [] };
+      map.set(matIdx, b);
+    }
+    return b;
+  };
 
   for (let i = 0; i < pos.count; i += 3) {
     const cx = (pos.getX(i) + pos.getX(i + 1) + pos.getX(i + 2)) / 3;
-    const isLeft = cx < 0;
-    const dstPos = isLeft ? leftPos : rightPos;
-    const dstNorm = isLeft ? leftNorm : rightNorm;
-    const dstUv = isLeft ? leftUv : rightUv;
+    const matIdx = resolveMatIdx(i);
+    const dst = getBucket(cx < 0 ? leftBuckets : rightBuckets, matIdx);
 
     for (let k = 0; k < 3; k++) {
       const vi = i + k;
-      dstPos.push(pos.getX(vi), pos.getY(vi), pos.getZ(vi));
-      if (norm) dstNorm.push(norm.getX(vi), norm.getY(vi), norm.getZ(vi));
-      if (uv) dstUv.push(uv.getX(vi), uv.getY(vi));
+      dst.pos.push(pos.getX(vi), pos.getY(vi), pos.getZ(vi));
+      if (norm) dst.norm.push(norm.getX(vi), norm.getY(vi), norm.getZ(vi));
+      if (uv) dst.uv.push(uv.getX(vi), uv.getY(vi));
     }
   }
 
-  const makeGeo = (p: number[], n: number[], u: number[]) => {
+  const makeGeo = (buckets: Map<number, Bucket>) => {
     const g = new THREE.BufferGeometry();
+    const p: number[] = [];
+    const n: number[] = [];
+    const u: number[] = [];
+    const indices = Array.from(buckets.keys()).sort((a, b) => a - b);
+
+    for (const matIdx of indices) {
+      const b = buckets.get(matIdx)!;
+      if (b.pos.length === 0) continue;
+      const startVert = p.length / 3;
+      const vertCount = b.pos.length / 3;
+      for (let i = 0; i < b.pos.length; i++) p.push(b.pos[i]);
+      for (let i = 0; i < b.norm.length; i++) n.push(b.norm[i]);
+      for (let i = 0; i < b.uv.length; i++) u.push(b.uv[i]);
+      if (nonIdx.groups.length > 0) {
+        g.addGroup(startVert, vertCount, matIdx);
+      }
+    }
+
     g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
-    if (n.length === p.length) g.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3));
-    else g.computeVertexNormals();
+    if (n.length === p.length && p.length > 0) {
+      g.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3));
+    } else if (p.length > 0) {
+      g.computeVertexNormals();
+    }
     if (u.length > 0) g.setAttribute('uv', new THREE.Float32BufferAttribute(u, 2));
     g.computeBoundingBox();
     return g;
   };
 
-  return [makeGeo(leftPos, leftNorm, leftUv), makeGeo(rightPos, rightNorm, rightUv)];
+  return [makeGeo(leftBuckets), makeGeo(rightBuckets)];
 }
 
 function tuneCopMaterial(mat: THREE.Material): THREE.MeshStandardMaterial {

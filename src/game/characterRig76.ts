@@ -333,11 +333,11 @@ export function createCharacterRig76(opts: {
   const tpWeaponMeshes: Partial<Record<WeaponId, THREE.Group>> = {};
   const tpForendSockets: Partial<Record<FirearmId, THREE.Object3D>> = {};
   const TP_FOREND_BASE_POS: Record<FirearmId, [number, number, number]> = {
-    pistol: [-0.014, -0.032, -0.010],
+    pistol: [-0.024, -0.032, -0.028],
     revolver: [-0.014, -0.032, -0.010],
     smg: [-0.006, -0.020, -0.130],
     shotgun: [-0.005, -0.018, -0.235],
-    rifle: [-0.006, -0.014, -0.215],
+    rifle: [-0.012, -0.006, -0.244],
   };
 
   const setThirdPersonWeapons: CharacterRig76Controller['setThirdPersonWeapons'] = (
@@ -546,8 +546,13 @@ export function createCharacterRig76(opts: {
           gripRollZ = -1.16;
           _vB.set(0.026, 0.011, 0.012).applyQuaternion(tgtWorldQuat);
           tgtWorldPos.add(_vB);
+        } else if (wp === 'pistol' || wp === 'rifle') {
+          // Precision seat for upgraded pistol & AK-47: seat palm behind grip backstrap & outside right flank
+          gripRollZ = -1.04;
+          _vB.set(0.033, -0.002, 0.012).applyQuaternion(tgtWorldQuat);
+          tgtWorldPos.add(_vB);
         } else {
-          // Firearms: keep palm pressed against right side of grip so thicker fingers wrap outside mesh
+          // Other firearms: keep palm pressed against right side of grip so thicker fingers wrap outside mesh
           gripRollZ = -1.10;
           _vB.set(0.025, 0.020, 0.006).applyQuaternion(tgtWorldQuat);
           tgtWorldPos.add(_vB);
@@ -555,7 +560,9 @@ export function createCharacterRig76(opts: {
       } else if (isLeft && !p.fpState.isClimbing && !p.fpState.isReloading && (wp === 'pistol' || wp === 'smg' || wp === 'shotgun' || wp === 'rifle')) {
         // Seat left support palm cleanly under handguard / Weaver grip without piercing into barrel/receiver
         if (wp === 'pistol') {
-          _vB.set(0.013, -0.007, 0.013).applyQuaternion(tgtWorldQuat);
+          _vB.set(-0.014, -0.016, 0.004).applyQuaternion(tgtWorldQuat);
+        } else if (wp === 'rifle') {
+          _vB.set(0.002, -0.032, 0.008).applyQuaternion(tgtWorldQuat);
         } else {
           _vB.set(0.005, -0.010, 0.011).applyQuaternion(tgtWorldQuat);
         }
@@ -570,7 +577,7 @@ export function createCharacterRig76(opts: {
       // Dynamic shoulder protraction & forward reach for:
       // 1) Full-extension boxing punches to crosshair
       // 2) Forward bat/crowbar swings striking straight through center crosshair
-      // 3) Two-hand firearms (SMG/shotgun/rifle/pistol) where FirstPersonRig forends sit beyond static A-pose reach
+      // 3) Two-hand firearms (SMG/shotgun/rifle/pistol) AND ADS right-hand extension so grip locks identically during ADS
       // 4) Parkour ledge climbing reach so hands reach onto wall surfaces without weapon or hand drift
       const isPunchingThisHand =
         wp === 'fists' &&
@@ -585,14 +592,21 @@ export function createCharacterRig76(opts: {
         isLeft &&
         !p.fpState.isClimbing &&
         (wp === 'pistol' || wp === 'smg' || wp === 'shotgun' || wp === 'rifle');
+      const isRightGunReach =
+        !isLeft &&
+        !p.fpState.isClimbing &&
+        (wp === 'pistol' || wp === 'revolver' || wp === 'smg' || wp === 'shotgun' || wp === 'rifle') &&
+        (p.fpState.aiming || shoulderPosChar.distanceTo(tgtPosChar) > (upperLen + lowerLen) * 0.96);
       const isClimbingReach =
         p.fpState.isClimbing && (isLeft || wp === 'fists');
-      if (isPunchingThisHand || isMeleeStrikeRight || isSupportGunHand || isClimbingReach) {
+      if (isPunchingThisHand || isMeleeStrikeRight || isSupportGunHand || isRightGunReach || isClimbingReach) {
         const reachWeight = isPunchingThisHand || isMeleeStrikeRight
           ? Math.sin(clamp(p.fpState.attackProgress / 0.42, 0, 1) * Math.PI * 0.5) *
             (1 - smoothstep(0.45, 0.95, p.fpState.attackProgress))
           : isClimbingReach
           ? 0.92
+          : isRightGunReach
+          ? 0.55
           : 0.85;
         shoulderBone.quaternion.setFromAxisAngle(_yAxis, -charSide * 0.28 * reachWeight);
         shoulderBone.updateMatrixWorld(true);
