@@ -1,0 +1,6 @@
+{
+  "name": "GÉNESIS",
+  "description": "Laboratorio baseplate y armario 3D con personaje unificado en primera y tercera persona optimizado para móvil.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
