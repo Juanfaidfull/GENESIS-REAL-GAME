@@ -1,4 +1,4 @@
-# GTA Clone - First-Person Tactical & Physics Sandbox
+# GENESIS CITY Sandbox
 
 Versión completa del juego con motor de físicas personalizado en Three.js, rig de 76 huesos con cinemática inversa, sistema de parkour y vehículos con daños deformables.
 
